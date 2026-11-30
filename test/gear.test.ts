@@ -39,6 +39,13 @@ test('a Gear fault (HTTP 500, recorded from a development instance) becomes a Ge
   await assert.rejects(gear.rest('alarms', { clientID: 1 }), (e: GearError) => e.faultCode === '8001' && /invalid or has expired/.test(e.message));
 });
 
+test('an API v2 fault answered with 401/403/400 (F601) still becomes a GearError with its FaultCode', async () => {
+  for (const status of [401, 403, 400]) {
+    const { gear } = fakeGear({ 'GET /api/v2/alarms': () => ({ status, body: fixture('error-8001.json') }) });
+    await assert.rejects(gear.rest('alarms', { clientID: 1 }), (e: GearError) => e.faultCode === '8001' && e.httpStatus === status);
+  }
+});
+
 test('a wrong URL (HTML 404) is reported as such, not as a parse error', async () => {
   const { gear } = fakeGear({});
   await assert.rejects(gear.rest('nope'), (e: GearError) => e.faultCode === 'HTTP' && e.httpStatus === 404);

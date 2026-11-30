@@ -109,16 +109,19 @@ export class GearClient {
   }
 
   private static async parse(res: { status: number; ok: boolean; text(): Promise<string> }): Promise<unknown> {
-    // Gear answers every error with HTTP 500 and a JSON body; anything else that is not 2xx is a wrong URL.
-    if (!res.ok && res.status !== 500) {
-      throw new GearError('HTTP', `${res.status} (wrong GEAR_URL or route?)`, res.status);
-    }
+    // Gear errors carry a JSON body with a FaultCode. WCF services always answer them with HTTP 500; the API v2
+    // answers 401/403/400 for token, permission and validation faults (from F601). Read the fault on any status,
+    // and treat a non-JSON error body as a wrong URL or route.
     const text = await res.text();
     let data: unknown;
     try {
       data = text ? JSON.parse(text) : null;
     } catch {
-      throw new GearError('HTTP', `${res.status} non-JSON response (wrong GEAR_URL?)`, res.status);
+      throw new GearError(
+        'HTTP',
+        res.ok ? `${res.status} non-JSON response (wrong GEAR_URL?)` : `${res.status} (wrong GEAR_URL or route?)`,
+        res.status,
+      );
     }
     if (data && typeof data === 'object' && ('Exception' in data || 'FaultCode' in data)) {
       const e = ((data as { Exception?: unknown }).Exception ?? data) as { FaultCode?: unknown; Message?: string };
